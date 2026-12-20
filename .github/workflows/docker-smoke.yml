@@ -1,0 +1,26 @@
+name: Linux Docker smoke
+on: [push, pull_request, workflow_dispatch]
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Release engines and frontend
+        run: docker build --tag nestra-render .
+      - name: Start container with limited resources
+        run: docker run --detach --name nestra-render --memory 512m --cpus 1 -p 127.0.0.1:10000:10000 nestra-render
+      - name: Verify HTTP, native solvers and cleanup
+        run: python3 tests/smoke_http.py
+      - name: Verify browser import, visualization and export
+        run: |
+          python3 -m venv /tmp/nestra-browser
+          /tmp/nestra-browser/bin/pip install playwright==1.52.0
+          /tmp/nestra-browser/bin/playwright install --with-deps chromium
+          /tmp/nestra-browser/bin/python tests/smoke_browser.py
+      - name: Container diagnostics
+        if: always()
+        run: |
+          docker logs nestra-render || true
+          docker rm --force nestra-render || true

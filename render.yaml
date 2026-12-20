@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: nestra-ultimate
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: NESTRA_COMPETITION_SECONDS
+        value: "25"
+      - key: NESTRA_WORKER_MEMORY_MB
+        value: "320"
+      - key: NESTRA_OUTPUT_MB
+        value: "4"

@@ -1,0 +1,13 @@
+/bin/
+/build/
+node_modules/
+dist/
+__pycache__/
+.venv/
+*.exe
+*.dll
+*.zip
+*.tmp
+*.log
+.env
+.env.*
