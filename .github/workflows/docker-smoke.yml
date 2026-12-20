@@ -22,5 +22,6 @@ jobs:
       - name: Container diagnostics
         if: always()
         run: |
+          docker inspect --format '{{json .State}}' nestra-render || true
           docker logs nestra-render || true
           docker rm --force nestra-render || true

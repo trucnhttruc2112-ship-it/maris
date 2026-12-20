@@ -13,13 +13,13 @@ garment = json.loads((FIXTURES / "garment.json").read_bytes())
 exact = json.loads((FIXTURES / "exact.json").read_bytes())
 
 
-def request(path, data=None, *, raw=None):
+def request(path, data=None, *, raw=None, timeout=110):
     payload = json.dumps(data).encode() if data is not None else raw
-    return urlopen(Request(BASE + path, data=payload, headers={"Content-Type": "application/json"}), timeout=110)
+    return urlopen(Request(BASE + path, data=payload, headers={"Content-Type": "application/json"}), timeout=timeout)
 
 
-def read(path, data=None):
-    with request(path, data) as res:
+def read(path, data=None, *, timeout=110):
+    with request(path, data, timeout=timeout) as res:
         return json.load(res)
 
 
@@ -58,14 +58,25 @@ def idle():
     raise AssertionError("Worker slot was not released")
 
 
-for attempt in range(60):
-    try:
-        health = read("/api/health")
-        break
-    except (URLError, TimeoutError):
-        if attempt == 59:
-            raise
+def wait_for_health():
+    deadline = time.monotonic() + 60
+    while True:
+        try:
+            return read("/api/health", timeout=2)
+        except HTTPError as error:
+            if error.code != 503:
+                raise
+            with error:
+                detail = error.read(2048).decode(errors="replace")
+            failure = f"HTTP 503: {detail}"
+        except (URLError, ConnectionError, TimeoutError) as error:
+            failure = f"{type(error).__name__}: {error}"
+        if time.monotonic() >= deadline:
+            raise RuntimeError(f"{BASE}/api/health was not ready within 60 s. Last failure: {failure}")
         time.sleep(1)
+
+
+health = wait_for_health()
 assert health["solver_ready"] and sorted(health["engines_available"]) == ["dgqt", "hkt", "it"]
 assert health["job_limit"] == health["threads"] == 1
 with request("/") as response:
